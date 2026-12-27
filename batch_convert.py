@@ -6,10 +6,19 @@
 自动将input文件夹中的所有NSZ文件转换为NSP文件并保存到output文件夹
 """
 
-import os
 import sys
 from pathlib import Path
 import subprocess
+
+
+def get_python_executable(script_dir):
+    """优先使用项目虚拟环境，兼容 Windows 和 macOS/Linux 的目录结构。"""
+    if sys.platform == "win32":
+        venv_python = script_dir / "venv" / "Scripts" / "python.exe"
+    else:
+        venv_python = script_dir / "venv" / "bin" / "python"
+    return str(venv_python) if venv_python.is_file() else sys.executable
+
 
 def find_nsz_files(input_dir):
     """
@@ -48,12 +57,14 @@ def main():
     script_dir = Path(__file__).parent.absolute()
     input_dir = script_dir / "input"
     output_dir = script_dir / "output"
+    python_executable = get_python_executable(script_dir)
     
     print("=" * 60)
     print("           NSZ批量转换工具 v1.1")
     print("=" * 60)
     print(f"输入目录: {input_dir}")
     print(f"输出目录: {output_dir}")
+    print(f"Python解释器: {python_executable}")
     if args.verify:
         print("验证模式: 🔍 完整文件验证（较慢但最安全）")
     elif args.quick_verify:
@@ -127,12 +138,7 @@ def main():
             target_output_dir.mkdir(parents=True, exist_ok=True)
             print(f"  输出到: {target_output_dir}")
             
-            # 构建NSZ命令行，使用虚拟环境中的Python
-            venv_python = script_dir / "venv" / "bin" / "python"
-            if venv_python.exists():
-                python_executable = str(venv_python)
-            else:
-                python_executable = sys.executable
+            # 构建NSZ命令行，使用上面选定的Python解释器
             
             cmd = [
                 python_executable,  # Python解释器路径

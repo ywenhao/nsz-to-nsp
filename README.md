@@ -45,18 +45,28 @@
 
 ### 安装依赖
 
-```bash
+Windows PowerShell：
+
+```powershell
 # 1. 创建虚拟环境
-python3 -m venv venv
+python -m venv venv
 
 # 2. 激活虚拟环境
-source venv/bin/activate    # macOS/Linux
-# 或
-venv\Scripts\activate       # Windows
+.\venv\Scripts\Activate.ps1
 
-# 3. 安装依赖包
-pip3 install -r requirements.txt
+# 3. 使用同一个 Python 安装依赖
+python -m pip install -r requirements.txt
 ```
+
+macOS/Linux：
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Windows 下 `python3` 可能仍指向全局 Python。激活虚拟环境后使用 `python`，或直接使用 `.\venv\Scripts\python.exe`。批量脚本会优先选择项目的 `venv`，并在启动时显示实际用于转换的解释器路径。
 
 ### 基础使用
 
@@ -64,7 +74,7 @@ pip3 install -r requirements.txt
 # 1. 将包含NSZ的文件或者文件夹，放入 input/ 文件夹
 
 # 2. 执行批量转换（默认已开启 --fix-padding 和 --quick-verify）
-python3 batch_convert.py --auto
+python batch_convert.py --auto
 
 # 3. 在 output/ 文件夹查看转换结果；如有可疑/失败文件，
 #    详细日志在 output/_logs/ 目录下（仅 .sh / .cmd 入口落盘）
@@ -86,19 +96,19 @@ python3 batch_convert.py --auto
 
 ```bash
 # 推荐模式（默认即兼容性最佳：fix-padding + quick-verify 已自动开启）
-python3 batch_convert.py --auto
+python batch_convert.py --auto
 
 # 最安全模式（用于重要文件，会再额外做一次 NSP SHA256 整体校验，更慢）
-python3 batch_convert.py --auto --verify
+python batch_convert.py --auto --verify
 
 # 关闭默认行为（不推荐，仅用于调试旧逻辑对比）
-python3 batch_convert.py --auto --no-fix-padding --no-quick-verify
+python batch_convert.py --auto --no-fix-padding --no-quick-verify
 
 # 转换成功也打全日志（排查 ticketless / 缺 key 等问题时有用）
-python3 batch_convert.py --auto --verbose
+python batch_convert.py --auto --verbose
 
 # 查看所有选项
-python3 batch_convert.py --help
+python batch_convert.py --help
 ```
 
 ### 跨平台脚本
@@ -111,7 +121,7 @@ batch_convert.cmd
 ./batch_convert.sh
 
 # Python（跨平台）
-python3 batch_convert.py
+python batch_convert.py
 ```
 
 ## 📁 目录结构
@@ -132,9 +142,11 @@ NSZ 解压和 Ryujinx 运行都需要 Switch 密钥文件，且**仓库里不附
 
 | 用途 | 来源 | 放在哪 |
 |------|------|--------|
-| NSZ 解压 (本工具) | 实体机 Lockpick_RCM dump 出的 `prod.keys` | `~/.switch/prod.keys`（首选） 或 项目根 `prod.keys` |
+| NSZ 解压 (本工具) | 实体机 Lockpick_RCM dump 出的 `prod.keys` | 项目根 `prod.keys`（优先） 或 `~/.switch/prod.keys` |
 | Ryujinx 加载 | 同上 | `~/.switch/prod.keys` |
-| Ticketless 包 titlekey | `nsz.py --titlekeys input.nsz` 提取，或第三方 titledb | `~/.switch/title.keys` |
+| Ryujinx titlekey | 自行准备的 `title.keys` | 模拟器的密钥目录 |
+
+本工具的解压入口读取 `prod.keys` / `keys.txt`，不读取 `title.keys`。Windows 的 `~` 表示用户目录，例如 `C:\Users\<用户名>`；也可以直接将 `prod.keys` 放到 `batch_convert.py` 同级目录。
 
 > ⚠️ **必须用最新版 prod.keys**。新游戏会用更新的 master_key（如 `master_key_12`/`master_key_13`），旧 keys 会让 NCA 解密失败，本工具会在日志里打 `master_key_xx missing from ...`。如果发现某个游戏转换"成功"但 Ryujinx 装不上，第一件事是看 `output/_logs/` 里有没有 missing key 关键字。
 
@@ -146,7 +158,7 @@ NSZ 解压和 Ryujinx 运行都需要 Switch 密钥文件，且**仓库里不附
 
 | 问题 | 原因 | 解决方案 |
 |------|------|----------|
-| 模块导入错误 | 依赖未安装 | `pip install -r requirements.txt` |
+| 模块导入错误（如缺少 `Crypto`） | 依赖未安装，或运行时用了另一个 Python | `.\venv\Scripts\python.exe -m pip install -r requirements.txt`（Windows）；激活虚拟环境后用 `python` 运行 |
 | 找不到NSZ文件 | 文件位置错误 | 检查 `input/` 目录 |
 | Ryujinx 闪退 / 无法挂载 | Keys 配置问题 | 参考使用指南配置密钥；查 `output/_logs/` 是否有 `missing from`/`master_key` |
 | 转换失败 | 文件损坏 | 加 `--verify` 选项做完整校验 |
@@ -159,7 +171,7 @@ NSZ 解压和 Ryujinx 运行都需要 Switch 密钥文件，且**仓库里不附
 1. **打开 `output/_logs/<文件名>.log`**（用 `.sh` / `.cmd` 入口时自动产生），搜以下关键字：
    - `master_key_xx missing from`：你的 `prod.keys` 不够新，重新跑一遍 Lockpick_RCM 获取最新 keys。
    - `[CORRUPTED]` / `[MISMATCH]`：NCA 哈希对不上 cnmt 登记值，源 NSZ 已经坏了，换源重下。
-   - `[TICKETLESS]`：源包没 ticket，依赖 `~/.switch/title.keys` 里登记的 titlekey。用 `python3 nsz.py --titlekeys path/to/input.nsz` 提取后合到 `title.keys`。
+   - `[TICKETLESS]`：源包没有 ticket，需另外检查自己的转储和模拟器密钥配置。`python nsz.py --titlekeys path/to/input.nsz` 会输出 `titlekeys.txt` 和 `titledb/`，不会自动写入模拟器的 `title.keys`。
 2. **批量脚本最后会汇总"可疑产物"列表**——退出码是 0 但日志里有上述告警的文件，先别拷进 Ryujinx。
 3. **确认默认参数生效**：脚本启动横幅应显示"填充修复: 🔧 已启用"和"验证模式: ⚡ 快速验证"。如果你显式加了 `--no-fix-padding`，许多旧站源 NSZ 转出的 NSP 在 Ryujinx 上会兼容性极差。
 
@@ -193,7 +205,7 @@ pip install -r requirements-dev.txt
 pytest tests/
 ```
 
-测试只覆盖本仓库针对上游 nsz 的本地补丁（FakeSection 漏算 / Pfs0Stream 的 dict 访问），不需要任何真实 NSZ 样本，1 秒内跑完。详见 [AGENTS.md](AGENTS.md)。
+测试覆盖本仓库针对上游 nsz 的本地补丁（FakeSection 漏算 / Pfs0Stream 的 dict 访问）以及批量入口的解释器选择，不需要任何真实 NSZ 样本，1 秒内跑完。详见 [AGENTS.md](AGENTS.md)。
 
 ## 📚 相关文档
 
